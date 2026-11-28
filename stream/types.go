@@ -5,11 +5,13 @@ import "time"
 type StreamType string
 
 const (
+	// Deprecated: Bitkub closed the market.trade stream on 2026-05-18; use the orderbook tradeschanged event or NewPrivate match_update.
 	StreamTypeTrade     StreamType = "market.trade"
 	StreamTypeTicker    StreamType = "market.ticker"
 	StreamTypeOrderBook StreamType = "orderbook"
 )
 
+// Deprecated: Bitkub closed the market.trade stream on 2026-05-18.
 type TradeData struct {
 	Stream string  `json:"stream"`
 	Symbol string  `json:"sym"`

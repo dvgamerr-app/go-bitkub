@@ -109,9 +109,10 @@ bitkub market wallet
 # Get open orders
 bitkub market open-orders btc_thb
 
-# Get order history
-bitkub market order-history btc_thb
-bitkub market order-history btc_thb --page 1 --limit 20
+# Get order history (keyset pagination, pass the returned cursor to continue)
+bitkub market order-history btc_thb --limit 20
+bitkub market order-history btc_thb --cursor eyJpZCI6IjEyMyIsInRzIjoiMTcwMDAwMDAwMCJ9
+bitkub market order-history btc_thb --page 1 --limit 20   # page-based, deprecated by Bitkub
 
 # Get order information
 bitkub market order-info btc_thb 446958802
@@ -123,22 +124,13 @@ bitkub market sell kub_thb 10 1
 # Cancel order
 bitkub market cancel btc_thb 446958802
 
-# Get WebSocket token
+# Get WebSocket token (undocumented by Bitkub, prefer the private stream commands)
 bitkub market wstoken
 ```
 
 ### Stream Commands
 
 ```bash
-# Stream 5 trade messages (default)
-bitkub stream trade thb_btc
-
-# Stream 10 trade messages
-bitkub stream trade thb_btc -n 10
-
-# Stream trades continuously
-bitkub stream trade thb_btc -t
-
 # Stream 3 ticker updates
 bitkub stream ticker thb_btc -n 3
 
@@ -146,11 +138,17 @@ bitkub stream ticker thb_btc -n 3
 bitkub stream ticker thb_btc -t
 
 # JSONL output
-bitkub --format jsonl stream trade thb_btc -n 2
+bitkub --format jsonl stream ticker thb_btc -n 2
 
 # JSON array output
 bitkub --format json stream ticker thb_btc -n 5
+
+# Your order updates and trade matches (Private WebSocket, requires API credentials)
+bitkub stream orders -t
+bitkub stream matches -n 10
 ```
+
+The public `market.trade` stream was closed by Bitkub on 2026-05-18, so `bitkub stream trade` has been removed. Use `bitkub stream matches` for your own fills or `bitkub market trades <symbol>` for recent market trades.
 
 ### Crypto Commands
 
@@ -197,7 +195,7 @@ bitkub fiat deposit-history --page 1 --limit 20
 bitkub fiat withdraw-history --page 1 --limit 20
 
 # Create withdrawal
-bitkub fiat withdraw BANK_ACCOUNT_ID 1000
+bitkub fiat withdraw BANK_ACCOUNT_NO 1000
 ```
 
 ### User Commands

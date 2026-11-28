@@ -67,14 +67,17 @@ A powerful CLI tool for interacting with Bitkub API from the terminal:
 
 #### CLI Streaming Examples
 ```bash
-# Trade stream (5 messages default)
-bitkub stream trade thb_btc
+# Ticker stream (5 messages default)
+bitkub stream ticker thb_btc
+
+# Your order updates (Private WebSocket, requires API credentials)
+bitkub stream orders -t
 
 # Ticker stream continuous
 bitkub stream ticker thb_btc -t
 
 # JSONL output
-bitkub --format jsonl stream trade thb_btc -n 2
+bitkub --format jsonl stream ticker thb_btc -n 2
 
 # JSON array output
 bitkub --format json stream ticker thb_btc -n 5
@@ -279,7 +282,7 @@ accounts, err := fiat.GetAccounts(accountsParams)
 
 // Withdraw fiat
 withdrawReq := fiat.WithdrawRequest{
-    ID:     "bank-account-id",
+    ID:     "1234567890",
     Amount: 1000.0,
 }
 withdrawResult, err := fiat.Withdraw(withdrawReq)
@@ -487,7 +490,7 @@ import "github.com/dvgamerr-app/go-bitkub/stream"
 s := stream.New(nil)
 
 // Connect to market streams
-if err := s.ConnectMarket("market.trade.thb_btc", "market.ticker.thb_btc"); err != nil {
+if err := s.ConnectMarket("market.ticker.thb_btc", "market.ticker.thb_eth"); err != nil {
     panic(err)
 }
 defer s.Close()
@@ -519,8 +522,26 @@ s := stream.New(config)
 ### Available Streams
 
 **Market Streams:**
-- `market.trade.<symbol>` - Real-time trades
 - `market.ticker.<symbol>` - Real-time ticker
+- `market.trade.<symbol>` was closed by Bitkub on 2026-05-18
+
+**Private Streams (requires API credentials):**
+```go
+s := stream.NewPrivate(nil)
+if err := s.Connect(context.Background(), stream.ChannelOrderUpdate, stream.ChannelMatchUpdate); err != nil {
+    panic(err)
+}
+defer s.Close()
+
+for msg := range s.Messages() {
+    switch data := msg.Data.(type) {
+    case stream.OrderUpdate:
+        fmt.Println(data.OrderID, data.Status, data.Status.LegacyStatus())
+    case stream.MatchUpdate:
+        fmt.Println(data.TxnID, data.Price, data.IsMaker)
+    }
+}
+```
 
 **Order Book:**
 ```go

@@ -29,7 +29,7 @@ func main() {
 		MessageBuffer:     500, // Higher buffer for high-frequency data
 	})
 
-	if err := s.ConnectMarket("market.trade.thb_btc"); err != nil {
+	if err := s.ConnectMarket("market.ticker.thb_btc"); err != nil {
 		panic(err)
 	}
 	defer s.Close()
