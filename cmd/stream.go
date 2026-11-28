@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"os"
 	"os/signal"
 	"syscall"
@@ -10,10 +11,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type messageStream interface {
+	Messages() <-chan stream.Message
+	Close() error
+}
+
 var streamCmd = &cobra.Command{
 	Use:   "stream",
 	Short: "WebSocket stream commands",
-	Long:  "Commands for real-time trade and ticker data",
+	Long:  "Commands for real-time ticker data and private order/match updates",
 }
 
 func streamConnect(streams ...string) *stream.Stream {
@@ -25,7 +31,7 @@ func streamConnect(streams ...string) *stream.Stream {
 	return s
 }
 
-func tailLoop(s *stream.Stream, limit int, continuous bool, filterType string) {
+func tailLoop(s messageStream, limit int, continuous bool, filterType string) {
 	count := 0
 	interrupt := make(chan os.Signal, 1)
 	signal.Notify(interrupt, os.Interrupt, syscall.SIGTERM)
@@ -65,37 +71,53 @@ func handleStreamMessage(msg stream.Message, continuous bool, filterType string)
 	return true, false
 }
 
-func newStreamCmd(kind string, short string) *cobra.Command {
+func runUntilDone(s messageStream, cmd *cobra.Command, filterType string) {
+	count, _ := cmd.Flags().GetInt("count")
+	tail, _ := cmd.Flags().GetBool("tail")
+	defer func() {
+		if !tail {
+			s.Close()
+		}
+	}()
+	tailLoop(s, count, tail, filterType)
+}
+
+var streamTickerCmd = &cobra.Command{
+	Use:   "ticker [symbol]",
+	Short: "Stream ticker data",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		streamName := "market.ticker." + args[0]
+		runUntilDone(streamConnect(streamName), cmd, streamName)
+	},
+}
+
+func newPrivateStreamCmd(use string, short string, channel string) *cobra.Command {
 	return &cobra.Command{
-		Use:   kind + " [symbol]",
+		Use:   use,
 		Short: short,
-		Args:  cobra.ExactArgs(1),
+		Args:  cobra.NoArgs,
 		Run: func(cmd *cobra.Command, args []string) {
-			count, _ := cmd.Flags().GetInt("count")
-			tail, _ := cmd.Flags().GetBool("tail")
-			streamName := "market." + kind + "." + args[0]
-			s := streamConnect(streamName)
-			defer func() {
-				if !tail {
-					s.Close()
-				}
-			}()
-			tailLoop(s, count, tail, streamName)
+			s := stream.NewPrivate(nil)
+			if err := s.Connect(context.Background(), channel); err != nil {
+				log.Fatal().Err(err).Msg("Failed to connect private stream")
+			}
+			log.Info().Str("channel", channel).Msg("Bitkub.com private stream connected")
+			runUntilDone(s, cmd, channel)
 		},
 	}
 }
 
 var (
-	streamTradeCmd  = newStreamCmd("trade", "Stream trade data")
-	streamTickerCmd = newStreamCmd("ticker", "Stream ticker data")
+	streamOrdersCmd  = newPrivateStreamCmd("orders", "Stream your order updates (requires API credentials)", stream.ChannelOrderUpdate)
+	streamMatchesCmd = newPrivateStreamCmd("matches", "Stream your trade matches (requires API credentials)", stream.ChannelMatchUpdate)
 )
 
 func init() {
 	rootCmd.AddCommand(streamCmd)
-	streamCmd.AddCommand(streamTradeCmd)
-	streamCmd.AddCommand(streamTickerCmd)
 
-	for _, c := range []*cobra.Command{streamTradeCmd, streamTickerCmd} {
+	for _, c := range []*cobra.Command{streamTickerCmd, streamOrdersCmd, streamMatchesCmd} {
+		streamCmd.AddCommand(c)
 		c.Flags().IntP("count", "n", 5, "Number of messages to show")
 		c.Flags().BoolP("tail", "t", false, "Continue streaming until interrupted")
 	}

@@ -8,6 +8,7 @@ type WSTokenResult struct {
 	Token string `json:"token"`
 }
 
+// Deprecated: /api/v3/market/wstoken is no longer documented by Bitkub; use stream.NewPrivate.
 func GetWSToken() (string, error) {
 	var response bitkub.ResponseAPI
 

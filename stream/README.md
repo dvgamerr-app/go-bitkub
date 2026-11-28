@@ -4,7 +4,7 @@ Real-time WebSocket streaming client for Bitkub exchange data.
 
 ## Features
 
-- ✅ Market Trade Stream
+- ✅ Private Order & Match Stream (requires API credentials)
 - ✅ Market Ticker Stream
 - ✅ Live Order Book Stream
 - ✅ Multiple Streams Subscription
@@ -21,7 +21,7 @@ go get github.com/dvgamerr-app/go-bitkub/stream
 
 ## Quick Start
 
-### Market Stream (Trade + Ticker)
+### Market Stream (Ticker)
 
 ```go
 package main
@@ -34,7 +34,7 @@ import (
 func main() {
 	s := stream.New(nil)
 	
-	if err := s.ConnectMarket("market.trade.thb_btc", "market.ticker.thb_btc"); err != nil {
+	if err := s.ConnectMarket("market.ticker.thb_btc", "market.ticker.thb_eth"); err != nil {
 		panic(err)
 	}
 	defer s.Close()
@@ -109,7 +109,7 @@ s := stream.New(config)
 Format: `market.<type>.<symbol>`
 
 **Available Types:**
-- `trade` - Real-time trade data
+- `trade` - closed by Bitkub on 2026-05-18
 - `ticker` - Real-time ticker updates
 
 **Example Symbols:**
@@ -120,11 +120,32 @@ Format: `market.<type>.<symbol>`
 **Multiple Streams:**
 ```go
 s.ConnectMarket(
-	"market.trade.thb_btc",
 	"market.ticker.thb_btc",
-	"market.trade.thb_eth",
 	"market.ticker.thb_eth",
+	"market.ticker.thb_usdt",
 )
+```
+
+### Private Stream (Order & Match Updates)
+
+Requires API credentials (`BTK_APIKEY`/`BTK_SECRET` or `bitkub.Initlizer(key, secret)`).
+Connects to `wss://stream.bitkub.com/v3/private`, authenticates, subscribes, sends a JSON ping every 4 minutes and renews the session before Bitkub's 2-hour limit. Bitkub allows at most 5 connections per API key.
+
+```go
+s := stream.NewPrivate(nil)
+if err := s.Connect(context.Background(), stream.ChannelOrderUpdate, stream.ChannelMatchUpdate); err != nil {
+	panic(err)
+}
+defer s.Close()
+
+for msg := range s.Messages() {
+	switch data := msg.Data.(type) {
+	case stream.OrderUpdate:
+		fmt.Println(data.OrderID, data.Status, data.Status.LegacyStatus())
+	case stream.MatchUpdate:
+		fmt.Println(data.TxnID, data.Price, data.IsMaker)
+	}
+}
 ```
 
 ### Order Book Stream
@@ -134,7 +155,7 @@ Format: `orderbook/<symbol_id>`
 **Example Symbol IDs:**
 - `1` - THB_BTC
 - `2` - THB_ETH
-- See [Bitkub Symbols API](https://github.com/bitkub/bitkub-official-api-docs/blob/master/restful-api.md#get-apimarketsymbols) for all symbol IDs
+- See [Bitkub Symbols API](https://github.com/bitkub/bitkub-official-api-docs/blob/master/rest-v3.md#get-apiv3marketsymbols) for all symbol IDs
 
 ## Message Structure
 
@@ -163,7 +184,7 @@ import (
 
 func main() {
 	s := stream.New(nil)
-	if err := s.ConnectMarket("market.trade.thb_btc"); err != nil {
+	if err := s.ConnectMarket("market.ticker.thb_btc"); err != nil {
 		panic(err)
 	}
 	defer s.Close()
@@ -202,7 +223,7 @@ import (
 
 func main() {
 	s := stream.New(nil)
-	if err := s.ConnectMarket("market.trade.thb_btc"); err != nil {
+	if err := s.ConnectMarket("market.ticker.thb_btc"); err != nil {
 		panic(err)
 	}
 

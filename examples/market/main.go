@@ -19,7 +19,7 @@ func main() {
 
 	s := stream.New(config)
 
-	if err := s.ConnectMarket("market.trade.thb_btc", "market.ticker.thb_btc"); err != nil {
+	if err := s.ConnectMarket("market.ticker.thb_btc", "market.ticker.thb_eth"); err != nil {
 		panic(err)
 	}
 

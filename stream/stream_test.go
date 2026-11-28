@@ -41,9 +41,9 @@ func TestMultipleStreams(t *testing.T) {
 	stream := New(nil)
 
 	if err := stream.ConnectMarket(
-		"market.trade.thb_btc",
+		"market.ticker.thb_eth",
 		"market.ticker.thb_btc",
-		"market.trade.thb_eth",
+		"market.ticker.thb_usdt",
 	); err != nil {
 		t.Fatalf("Failed to connect: %v", err)
 	}
@@ -109,7 +109,7 @@ func ExampleStream_market() {
 		MaxReconnect:      10,
 	})
 
-	if err := stream.ConnectMarket("market.trade.thb_btc", "market.ticker.thb_btc"); err != nil {
+	if err := stream.ConnectMarket("market.ticker.thb_eth", "market.ticker.thb_btc"); err != nil {
 		panic(err)
 	}
 	defer stream.Close()
