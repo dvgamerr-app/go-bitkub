@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/dvgamerr-app/go-bitkub/bitkub"
-	"github.com/dvgamerr-app/go-bitkub/utils"
 )
 
 type DepthEntry [2]float64
@@ -22,12 +21,7 @@ type DepthResponse struct {
 func GetDepth(symbol string, limit int) (*DepthResult, error) {
 	var response DepthResponse
 
-	url := fmt.Sprintf("/api/v3/market/depth?sym=%s", utils.UppercaseSymbol(symbol))
-	if limit > 0 {
-		url = fmt.Sprintf("%s&lmt=%d", url, limit)
-	}
-
-	if err := bitkub.FetchNonSecure("GET", url, nil, &response); err != nil {
+	if err := bitkub.FetchNonSecure("GET", marketPath("/api/v3/market/depth", symbol, limit, true), nil, &response); err != nil {
 		return nil, err
 	}
 

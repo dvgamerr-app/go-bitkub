@@ -2,6 +2,7 @@ package market
 
 import (
 	"fmt"
+	"net/url"
 
 	"github.com/dvgamerr-app/go-bitkub/bitkub"
 	"github.com/dvgamerr-app/go-bitkub/utils"
@@ -87,36 +88,36 @@ func GetOpenOrders(symbol string) ([]OpenOrder, error) {
 }
 
 func GetOrderHistory(params OrderHistoryParams) (*OrderHistoryResponse, error) {
-	var response bitkub.ResponseAPI
-
-	url := fmt.Sprintf("/api/v3/market/my-order-history?sym=%s", utils.UppercaseSymbol(params.Symbol))
-
-	if params.Page != "" {
-		url = fmt.Sprintf("%s&p=%s", url, params.Page)
-	}
-	if params.Limit != "" {
-		url = fmt.Sprintf("%s&lmt=%s", url, params.Limit)
-	}
-	if params.Cursor != "" {
-		url = fmt.Sprintf("%s&cursor=%s", url, params.Cursor)
-	}
-	if params.Start != "" {
-		url = fmt.Sprintf("%s&start=%s", url, params.Start)
-	}
-	if params.End != "" {
-		url = fmt.Sprintf("%s&end=%s", url, params.End)
-	}
-	if params.PaginationType != "" {
-		url = fmt.Sprintf("%s&pagination_type=%s", url, params.PaginationType)
+	if params.Page != "" && params.Cursor != "" {
+		return nil, fmt.Errorf("page and cursor cannot be used together")
 	}
 
-	if err := bitkub.FetchSecure("GET", url, nil, &response); err != nil {
+	query := url.Values{}
+	query.Set("sym", utils.UppercaseSymbol(params.Symbol))
+	for key, value := range map[string]string{
+		"p":               params.Page,
+		"lmt":             params.Limit,
+		"cursor":          params.Cursor,
+		"start":           params.Start,
+		"end":             params.End,
+		"pagination_type": params.PaginationType,
+	} {
+		if value != "" {
+			query.Set(key, value)
+		}
+	}
+	if params.Cursor != "" && params.PaginationType == "" {
+		query.Set("pagination_type", "keyset")
+	}
+
+	var response OrderHistoryResponse
+	if err := bitkub.FetchSecure("GET", "/api/v3/market/my-order-history?"+query.Encode(), nil, &response); err != nil {
 		return nil, err
 	}
 
-	if err := response.CheckResponseError(); err != nil {
+	if err := (&bitkub.ResponseAPI{Error: response.GetError()}).CheckResponseError(); err != nil {
 		return nil, err
 	}
 
-	return bitkub.DecodeResult[OrderHistoryResponse](response)
+	return &response, nil
 }

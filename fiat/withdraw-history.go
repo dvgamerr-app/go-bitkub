@@ -4,7 +4,6 @@ import (
 	"github.com/dvgamerr-app/go-bitkub/bitkub"
 )
 
-// WithdrawHistory represents a fiat withdrawal history item
 type WithdrawHistory struct {
 	TxnID    string  `json:"txn_id"`
 	Currency string  `json:"currency"`
@@ -14,25 +13,52 @@ type WithdrawHistory struct {
 	Time     int64   `json:"time"`
 }
 
-// WithdrawHistoryPagination represents pagination information
 type WithdrawHistoryPagination struct {
-	Page int `json:"page"`
-	Last int `json:"last"`
+	Page  int `json:"page"`
+	Last  int `json:"last"`
+	Limit int `json:"limit"`
 }
 
-// WithdrawHistoryResponse represents the response from /api/v3/fiat/withdraw-history endpoint
 type WithdrawHistoryResponse struct {
 	bitkub.Error
 	Result     []WithdrawHistory         `json:"result"`
 	Pagination WithdrawHistoryPagination `json:"pagination"`
 }
 
-// WithdrawHistoryParams represents parameters for withdraw history request
 type WithdrawHistoryParams struct {
-	Page  int // Page (optional)
-	Limit int // Limit (optional)
+	Page  int
+	Limit int
+}
+
+type withdrawHistoryV4 struct {
+	TxnID    string `json:"txn_id"`
+	Currency string `json:"currency"`
+	Amount   string `json:"amount"`
+	Fee      string `json:"fee"`
+	Status   string `json:"status"`
+	Time     int64  `json:"time"`
 }
 
 func GetWithdrawHistory(params WithdrawHistoryParams) (*WithdrawHistoryResponse, error) {
-	return fetchPage[WithdrawHistoryResponse]("/api/v3/fiat/withdraw-history", params.Page, params.Limit)
+	items, page, err := fetchPage[withdrawHistoryV4]("/api/v4/fiat/withdraw/history", params.Page, params.Limit)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]WithdrawHistory, 0, len(items))
+	for _, item := range items {
+		result = append(result, WithdrawHistory{
+			TxnID:    item.TxnID,
+			Currency: item.Currency,
+			Amount:   item.Amount,
+			Fee:      parseFloat(item.Fee),
+			Status:   item.Status,
+			Time:     item.Time,
+		})
+	}
+
+	return &WithdrawHistoryResponse{
+		Result:     result,
+		Pagination: WithdrawHistoryPagination{Page: page.Page, Limit: page.Limit},
+	}, nil
 }
