@@ -68,8 +68,20 @@ func (r *ResponseAPI) CheckResponseError() error {
 	return nil
 }
 
+type V4Code string
+
+func (c *V4Code) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	if s == "null" {
+		*c = ""
+		return nil
+	}
+	*c = V4Code(strings.Trim(s, `"`))
+	return nil
+}
+
 type ResponseAPIV4 struct {
-	Code    string `json:"code"`
+	Code    V4Code `json:"code"`
 	Message string `json:"message"`
 	Data    any    `json:"data"`
 }

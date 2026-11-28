@@ -2,6 +2,7 @@ package bitkub
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -236,5 +237,81 @@ func TestServerTimeHonorsContextCancellation(t *testing.T) {
 	cancel()
 	if _, err := GetServerTimeWithContext(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context cancellation, got %v", err)
+	}
+}
+
+func TestResponseAPIV4AcceptsNumericAndStringCode(t *testing.T) {
+	cases := map[string]V4Code{
+		`{"code":0,"message":"success","data":[]}`:               "0",
+		`{"code":"0","message":"success","data":{}}`:             "0",
+		`{"code":2,"message":"X-BTK-APIKEY header is required"}`: "2",
+		`{"code":"V1007-CW","message":"Symbol not found"}`:       "V1007-CW",
+		`{"code":null}`: "",
+	}
+	for body, want := range cases {
+		var res ResponseAPIV4
+		if err := json.Unmarshal([]byte(body), &res); err != nil {
+			t.Fatalf("unmarshal %s: %v", body, err)
+		}
+		if res.Code != want {
+			t.Fatalf("code of %s = %q, want %q", body, res.Code, want)
+		}
+	}
+
+	if err := (&ResponseAPIV4{Code: "0"}).Err(); err != nil {
+		t.Fatalf("success code returned error: %v", err)
+	}
+	if err := (&ResponseAPIV4{Code: "B1017-CW", Message: "too much"}).Err(); err == nil || !strings.Contains(err.Error(), "maximum withdrawal") {
+		t.Fatalf("unexpected V4 error: %v", err)
+	}
+	if err := (&ResponseAPIV4{Code: "2", Message: "X-BTK-APIKEY header is required"}).Err(); err == nil || !strings.Contains(err.Error(), "X-BTK-APIKEY") {
+		t.Fatalf("unknown code lost server message: %v", err)
+	}
+}
+
+func TestFetchSecureStatusErrorKeepsBitkubErrorCode(t *testing.T) {
+	resetFetchState(t)
+
+	apiKey = "api-key"
+	secretKey = "secret-key"
+	apiBitkubTime = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return response("2000000000000"), nil
+	})}
+	apiBitkub = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		resp := response(`{"error":6}`)
+		resp.StatusCode = http.StatusBadRequest
+		return resp, nil
+	})}
+
+	var result ResponseAPI
+	err := FetchSecure(http.MethodPost, "/secure", nil, &result)
+	if err == nil || !strings.Contains(err.Error(), "[error 6]") || !strings.Contains(err.Error(), "signature") {
+		t.Fatalf("status error lost Bitkub error code: %v", err)
+	}
+}
+
+func TestSignWebSocketAuthSignsTimestampOnly(t *testing.T) {
+	resetFetchState(t)
+
+	apiKey = "api-key"
+	secretKey = "secret-key"
+	apiBitkubTime = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return response("2000000000000"), nil
+	})}
+
+	key, timestamp, signature, err := SignWebSocketAuth(context.Background())
+	if err != nil {
+		t.Fatalf("SignWebSocketAuth returned error: %v", err)
+	}
+	if key != apiKey || timestamp == "" {
+		t.Fatalf("unexpected key/timestamp: %q %q", key, timestamp)
+	}
+	if signature != generateSignature(secretKey, timestamp) {
+		t.Fatalf("signature does not sign the timestamp only")
+	}
+
+	apiKey = ""
+	if _, _, _, err := SignWebSocketAuth(context.Background()); !errors.Is(err, ErrMissingCredentials) {
+		t.Fatalf("expected missing credentials error, got %v", err)
 	}
 }

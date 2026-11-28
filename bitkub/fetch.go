@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/rs/zerolog"
 )
@@ -46,14 +47,53 @@ func initHTTPClients() {
 	}
 }
 
+func SetTransport(transport http.RoundTripper) {
+	if transport == nil {
+		initHTTPClients()
+		return
+	}
+	cfg := GetConfig()
+	apiBitkub = &http.Client{Transport: transport, Timeout: cfg.APITimeout}
+	apiBitkubTime = &http.Client{Transport: transport, Timeout: cfg.ServerTimeout}
+	timeOffsetMu.Lock()
+	timeSynced = false
+	timeOffsetMs = 0
+	timeOffsetMu.Unlock()
+}
+
 func generateSignature(secret string, payload string) string {
 	h := hmac.New(sha256.New, []byte(secret))
 	h.Write([]byte(payload))
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+func SignWebSocketAuth(ctx context.Context) (key string, timestamp string, signature string, err error) {
+	key, secret := credentials()
+	if key == "" || secret == "" {
+		return "", "", "", ErrMissingCredentials
+	}
+	timestamp, err = GetServerTimeWithContext(ctx)
+	if err != nil {
+		return "", "", "", fmt.Errorf("server time: %w", err)
+	}
+	return key, timestamp, generateSignature(secret, timestamp), nil
+}
+
 type ResponseSecure interface {
 	GetError() int
+}
+
+func readStatusError(resp *http.Response) error {
+	body, _ := io.ReadAll(resp.Body)
+	var payload struct {
+		Error int `json:"error"`
+	}
+	if json.Unmarshal(body, &payload) == nil && payload.Error != 0 {
+		if message, exists := ErrorCode[payload.Error]; exists {
+			return fmt.Errorf("HTTP %d: [error %d] %s", resp.StatusCode, payload.Error, message)
+		}
+	}
+	return statusError(resp, strings.TrimSpace(string(body)))
 }
 
 func statusError(resp *http.Response, body string) error {
@@ -79,7 +119,7 @@ func FetchSecureWithContext(ctx context.Context, method string, path string, req
 	defer resp.Body.Close()
 
 	if resp.StatusCode > 299 {
-		return statusError(resp, "")
+		return readStatusError(resp)
 	}
 
 	if err = json.NewDecoder(resp.Body).Decode(resPayload); err != nil {
@@ -131,11 +171,18 @@ func decodeV4(body []byte, resPayload any) error {
 	}
 
 	res, ok := resPayload.(*ResponseAPIV4)
-	if !ok || res.Code == "0" {
+	if !ok {
+		return nil
+	}
+	return res.Err()
+}
+
+func (res *ResponseAPIV4) Err() error {
+	if res.Code == "0" {
 		return nil
 	}
 
-	if errDesc, exists := ErrorCodeV4[res.Code]; exists {
+	if errDesc, exists := ErrorCodeV4[string(res.Code)]; exists {
 		return fmt.Errorf("[%s] %s: %s", res.Code, errDesc, res.Message)
 	}
 	return fmt.Errorf("[%s] %s", res.Code, res.Message)
@@ -153,7 +200,7 @@ func FetchNonSecureWithContext(ctx context.Context, method string, path string, 
 	defer resp.Body.Close()
 
 	if resp.StatusCode > 299 {
-		return statusError(resp, "")
+		return readStatusError(resp)
 	}
 
 	if err = json.NewDecoder(resp.Body).Decode(resPayload); err != nil {
