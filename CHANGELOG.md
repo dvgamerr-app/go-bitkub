@@ -2,7 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [v1.5.0] - 2026-11-28
+
+Includes the untagged v1.4.0 changes below.
+
+### Security
+- Bump `github.com/gorilla/websocket`, `golang.org/x/net`, `golang.org/x/sys` and the `go` directive to 1.26.11 (GO-2026-6278, GO-2026-6809, GO-2026-6859)
 
 ### BREAKING
 - `market.GetTicker` now uses `GET /api/v3/market/ticker`; `Ticker.Symbol` is returned as `BTC_THB` instead of `THB_BTC`, and `ID`, `IsFrozen`, `Change`, `PrevClose`, `PrevOpen` are no longer populated
