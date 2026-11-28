@@ -12,8 +12,9 @@ type BankAccount struct {
 }
 
 type AccountsPagination struct {
-	Page int `json:"page"`
-	Last int `json:"last"`
+	Page  int `json:"page"`
+	Last  int `json:"last"`
+	Limit int `json:"limit"`
 }
 
 type AccountsResponse struct {
@@ -28,5 +29,13 @@ type AccountsParams struct {
 }
 
 func GetAccounts(params AccountsParams) (*AccountsResponse, error) {
-	return fetchPage[AccountsResponse]("/api/v3/fiat/accounts", params.Page, params.Limit)
+	items, page, err := fetchPage[BankAccount]("/api/v4/fiat/accounts", params.Page, params.Limit)
+	if err != nil {
+		return nil, err
+	}
+
+	return &AccountsResponse{
+		Result:     items,
+		Pagination: AccountsPagination{Page: page.Page, Limit: page.Limit},
+	}, nil
 }

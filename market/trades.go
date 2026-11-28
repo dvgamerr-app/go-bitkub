@@ -1,10 +1,10 @@
 package market
 
 import (
-	"fmt"
+	"strings"
+	"time"
 
 	"github.com/dvgamerr-app/go-bitkub/bitkub"
-	"github.com/dvgamerr-app/go-bitkub/utils"
 )
 
 type Trade [4]any
@@ -14,15 +14,35 @@ type TradesResponse struct {
 	Result []Trade `json:"result"`
 }
 
+const unixMillisThreshold = 1e12
+
+func (t Trade) Time() time.Time {
+	value, _ := t[0].(float64)
+	if value >= unixMillisThreshold {
+		return time.UnixMilli(int64(value))
+	}
+	return time.Unix(int64(value), 0)
+}
+
+func (t Trade) Rate() float64 {
+	value, _ := t[1].(float64)
+	return value
+}
+
+func (t Trade) Amount() float64 {
+	value, _ := t[2].(float64)
+	return value
+}
+
+func (t Trade) Side() string {
+	value, _ := t[3].(string)
+	return strings.ToLower(value)
+}
+
 func GetTrades(symbol string, limit int) ([]Trade, error) {
 	var result TradesResponse
 
-	url := fmt.Sprintf("/api/v3/market/trades?sym=%s", utils.UppercaseSymbol(symbol))
-	if limit > 0 {
-		url = fmt.Sprintf("%s&lmt=%d", url, limit)
-	}
-
-	if err := bitkub.FetchNonSecure("GET", url, nil, &result); err != nil {
+	if err := bitkub.FetchNonSecure("GET", marketPath("/api/v3/market/trades", symbol, limit, true), nil, &result); err != nil {
 		return nil, err
 	}
 

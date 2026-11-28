@@ -38,7 +38,7 @@ type CoinHistoryParams struct {
 }
 
 func GetCoinConvertHistory(params CoinHistoryParams) (*CoinConvertHistoryResponse, error) {
-	var response bitkub.ResponseAPI
+	var response CoinConvertHistoryResponse
 
 	url := "/api/v3/user/coin-convert-history?"
 
@@ -72,9 +72,9 @@ func GetCoinConvertHistory(params CoinHistoryParams) (*CoinConvertHistoryRespons
 		return nil, err
 	}
 
-	if err := response.CheckResponseError(); err != nil {
+	if err := (&bitkub.ResponseAPI{Error: response.GetError()}).CheckResponseError(); err != nil {
 		return nil, err
 	}
 
-	return bitkub.DecodeResult[CoinConvertHistoryResponse](response)
+	return &response, nil
 }

@@ -81,7 +81,7 @@ var fiatWithdrawHistoryCmd = &cobra.Command{
 }
 
 var fiatWithdrawCmd = &cobra.Command{
-	Use:   "withdraw [bank-account-id] [amount]",
+	Use:   "withdraw [bank-account-no] [amount]",
 	Short: "Create fiat withdrawal",
 	Args:  cobra.ExactArgs(2),
 	Run: func(cmd *cobra.Command, args []string) {

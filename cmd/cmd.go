@@ -16,7 +16,11 @@ func pageFlags(cmd *cobra.Command) (page int, limit int) {
 }
 
 func logPageLast(page int, last int) {
-	log.Info().Int("page", page).Int("last", last).Msg("Pagination")
+	event := log.Info().Int("page", page)
+	if last > 0 {
+		event = event.Int("last", last)
+	}
+	event.Msg("Pagination")
 }
 
 func runPaged[I any](cmd *cobra.Command, failure string, fetch func(page int, limit int) (int, int, []I, error), logItem func(I)) {

@@ -13,8 +13,9 @@ type DepositHistory struct {
 }
 
 type DepositHistoryPagination struct {
-	Page int `json:"page"`
-	Last int `json:"last"`
+	Page  int `json:"page"`
+	Last  int `json:"last"`
+	Limit int `json:"limit"`
 }
 
 type DepositHistoryResponse struct {
@@ -28,6 +29,33 @@ type DepositHistoryParams struct {
 	Limit int
 }
 
+type depositHistoryV4 struct {
+	TxnID    string `json:"txn_id"`
+	Currency string `json:"currency"`
+	Amount   string `json:"amount"`
+	Status   string `json:"status"`
+	Time     int64  `json:"time"`
+}
+
 func GetDepositHistory(params DepositHistoryParams) (*DepositHistoryResponse, error) {
-	return fetchPage[DepositHistoryResponse]("/api/v3/fiat/deposit-history", params.Page, params.Limit)
+	items, page, err := fetchPage[depositHistoryV4]("/api/v4/fiat/deposit/history", params.Page, params.Limit)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]DepositHistory, 0, len(items))
+	for _, item := range items {
+		result = append(result, DepositHistory{
+			TxnID:    item.TxnID,
+			Currency: item.Currency,
+			Amount:   parseFloat(item.Amount),
+			Status:   item.Status,
+			Time:     item.Time,
+		})
+	}
+
+	return &DepositHistoryResponse{
+		Result:     result,
+		Pagination: DepositHistoryPagination{Page: page.Page, Limit: page.Limit},
+	}, nil
 }

@@ -1,44 +1,71 @@
 package fiat
 
 import (
+	"fmt"
+
 	"github.com/dvgamerr-app/go-bitkub/bitkub"
 )
 
-// WithdrawRequest represents the request body for fiat withdrawal
 type WithdrawRequest struct {
-	ID     string  `json:"id"`  // Bank account id
-	Amount float64 `json:"amt"` // Amount you want to withdraw
+	ID     string  `json:"id"`
+	Amount float64 `json:"amt"`
 }
 
-// WithdrawResult represents the result from fiat withdrawal
 type WithdrawResult struct {
-	Transaction string  `json:"txn"` // Local transaction id
-	Account     string  `json:"acc"` // Bank account id
-	Currency    string  `json:"cur"` // Currency
-	Amount      float64 `json:"amt"` // Withdraw amount
-	Fee         float64 `json:"fee"` // Withdraw fee
-	Receive     float64 `json:"rec"` // Amount to receive
-	Timestamp   int64   `json:"ts"`  // Timestamp
+	Transaction string  `json:"txn"`
+	Account     string  `json:"acc"`
+	Currency    string  `json:"cur"`
+	Amount      float64 `json:"amt"`
+	Fee         float64 `json:"fee"`
+	Receive     float64 `json:"rec"`
+	Timestamp   int64   `json:"ts"`
 }
 
-// WithdrawResponse represents the response from /api/v3/fiat/withdraw endpoint
 type WithdrawResponse struct {
 	bitkub.Error
 	Result WithdrawResult `json:"result"`
 }
 
-// Withdraw makes a withdrawal to an approved bank account
-// POST /api/v3/fiat/withdraw
+type withdrawRequestV4 struct {
+	BankAccountNo string  `json:"bank_account_no"`
+	Amount        float64 `json:"amount"`
+}
+
+type withdrawResultV4 struct {
+	TxnID         string `json:"txn_id"`
+	BankAccountNo string `json:"bank_account_no"`
+	Currency      string `json:"currency"`
+	Amount        string `json:"amount"`
+	Fee           string `json:"fee"`
+	Receive       string `json:"receive"`
+	Time          int64  `json:"time"`
+}
+
 func Withdraw(req WithdrawRequest) (*WithdrawResult, error) {
-	var response bitkub.ResponseAPI
+	if req.ID == "" {
+		return nil, fmt.Errorf("bank account number is required")
+	}
+	if req.Amount <= 0 {
+		return nil, fmt.Errorf("amount must be greater than 0")
+	}
 
-	if err := bitkub.FetchSecure("POST", "/api/v3/fiat/withdraw", req, &response); err != nil {
+	var response bitkub.ResponseAPIV4
+	if err := bitkub.FetchSecureV4("POST", "/api/v4/fiat/withdraw", withdrawRequestV4{BankAccountNo: req.ID, Amount: req.Amount}, &response); err != nil {
 		return nil, err
 	}
 
-	if err := response.CheckResponseError(); err != nil {
+	result, err := bitkub.DecodeResult[withdrawResultV4](response.Data)
+	if err != nil {
 		return nil, err
 	}
 
-	return bitkub.DecodeResult[WithdrawResult](response.Result)
+	return &WithdrawResult{
+		Transaction: result.TxnID,
+		Account:     result.BankAccountNo,
+		Currency:    result.Currency,
+		Amount:      parseFloat(result.Amount),
+		Fee:         parseFloat(result.Fee),
+		Receive:     parseFloat(result.Receive),
+		Timestamp:   result.Time,
+	}, nil
 }

@@ -1,7 +1,10 @@
 package market
 
 import (
+	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/dvgamerr-app/go-bitkub/bitkub"
 	"github.com/dvgamerr-app/go-bitkub/utils"
@@ -63,4 +66,29 @@ func GetOrderInfo(symbol, id, side string) (*OrderInfo, error) {
 	}
 
 	return bitkub.DecodeResult[OrderInfo](response.Result)
+}
+
+func (o *OrderInfo) UnmarshalJSON(data []byte) error {
+	type orderInfoAlias OrderInfo
+	payload := struct {
+		*orderInfoAlias
+		Amount json.RawMessage `json:"amount"`
+	}{orderInfoAlias: (*orderInfoAlias)(o)}
+
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return err
+	}
+
+	amount := strings.Trim(string(payload.Amount), `"`)
+	if amount == "" || amount == "null" {
+		o.Amount = 0
+		return nil
+	}
+
+	parsed, err := strconv.ParseFloat(amount, 64)
+	if err != nil {
+		return fmt.Errorf("decoding order amount %q: %w", amount, err)
+	}
+	o.Amount = parsed
+	return nil
 }

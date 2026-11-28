@@ -64,3 +64,11 @@ func NormalizeSymbol(symbol string) string {
 	}
 	return strings.ToUpper(symbol)
 }
+
+func BaseQuoteSymbol(symbol string) string {
+	parts := strings.Split(strings.ToUpper(strings.TrimSpace(symbol)), "_")
+	if len(parts) == 2 && parts[0] == "THB" {
+		return parts[1] + "_" + parts[0]
+	}
+	return strings.Join(parts, "_")
+}

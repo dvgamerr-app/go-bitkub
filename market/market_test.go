@@ -159,7 +159,7 @@ func TestGetTicker(t *testing.T) {
 	result, err := GetTicker("kub_thb")
 	assert.Nil(t, err)
 	assert.Len(t, result, 1)
-	assert.Equal(t, "THB_KUB", result[0].Symbol)
+	assert.Equal(t, "KUB_THB", result[0].Symbol)
 
 	_, err = GetTicker("unknown_thb")
 	assert.NotNil(t, err)

@@ -33,6 +33,7 @@ var marketBalancesCmd = &cobra.Command{
 				"coin":      item.coin,
 				"available": item.balance.Available,
 				"reserved":  item.balance.Reserved,
+				"total":     item.balance.Total,
 			}, i == len(filteredBalances)-1)
 		}
 	},

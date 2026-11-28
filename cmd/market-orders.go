@@ -42,19 +42,22 @@ var marketOrderHistoryCmd = &cobra.Command{
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		params := market.OrderHistoryParams{
-			Symbol: args[0],
-			Page:   "1",
-			Limit:  "20",
+			Symbol:         args[0],
+			Limit:          "20",
+			PaginationType: "keyset",
 		}
 
 		page, _ := cmd.Flags().GetInt("page")
 		limit, _ := cmd.Flags().GetInt("limit")
+		cursor, _ := cmd.Flags().GetString("cursor")
 		start, _ := cmd.Flags().GetInt64("start")
 		end, _ := cmd.Flags().GetInt64("end")
 
-		if page > 0 {
+		if cmd.Flags().Changed("page") && page > 0 {
 			params.Page = strconv.Itoa(page)
+			params.PaginationType = "page"
 		}
+		params.Cursor = cursor
 		if limit > 0 {
 			params.Limit = strconv.Itoa(limit)
 		}
@@ -70,10 +73,11 @@ var marketOrderHistoryCmd = &cobra.Command{
 			log.Fatal().Err(err).Msg("Failed to get order history")
 		}
 
-		output(map[string]any{
-			"page": history.Pagination.Page,
-			"last": history.Pagination.Last,
-		}, len(history.Result) == 0)
+		pagination := map[string]any{"cursor": history.Pagination.Cursor, "has_next": history.Pagination.HasNext}
+		if params.PaginationType == "page" {
+			pagination = map[string]any{"page": history.Pagination.Page, "last": history.Pagination.Last}
+		}
+		output(pagination, len(history.Result) == 0)
 
 		for i, order := range history.Result {
 			output(map[string]any{
